@@ -30,12 +30,8 @@ env:
 
 
 jobs:
-  # GitHub disables scheduled workflows after 60 days of *repository* inactivity —
-  # the daily build runs don't count, only commits do. The usual fix,
-  # gautamkrishnar/keepalive-workflow, was blocked by GitHub in April 2025, so we
-  # do the same thing inline: push an empty commit when the last one is older than
-  # 45 days, which resets the inactivity clock. Pushes made with GITHUB_TOKEN don't
-  # trigger workflows, so this can't loop.
+  # Keeps the schedule enabled: GitHub disables schedules after 60 days without a
+  # commit, and the daily build runs do not count.
   keepalive:
     name: Keep the schedule alive
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -43,23 +39,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: true
-
-      - name: Push an empty commit if the repo has gone quiet
-        run: |
-          set -euo pipefail
-          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
-          echo "Last commit was ${age} day(s) ago."
-          if [ "${age}" -lt 45 ]; then
-            echo "Below the 45-day threshold — nothing to do."
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit --allow-empty -m 'chore: keepalive so the scheduled build stays enabled'
-          git push
+      - uses: Marck/actions/keepalive@b0d26b65a7c88f8230e52fde20f9763516ad3cc0 # v1.1.1
 
   build:
 
@@ -83,43 +63,14 @@ jobs:
         with:
           cosign-release: 'v3.1.6'
 
-      # Set up BuildKit Docker container builder to be able to build
-      # multi-platform images and export cache
-      # https://github.com/docker/setup-buildx-action
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # Login against a Docker registry except on PR
-      # https://github.com/docker/login-action
-      - name: Log into registry ${{ env.REGISTRY }}
-        if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/renovate/')
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Extract metadata (tags, labels) for Docker
-      # https://github.com/docker/metadata-action
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-
-      # Build and push Docker image with Buildx (don't push on PR)
-      # https://github.com/docker/build-push-action
-      - name: Build and push Docker image
+      # Pushed only when the vulnerability scan passes, and never on a PR.
+      # No tag rules: metadata-action's defaults (branch, version tag, nightly).
+      - name: Build, scan and push
         id: build-and-push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: Marck/actions/build-image@b0d26b65a7c88f8230e52fde20f9763516ad3cc0 # v1.1.1
         with:
-          context: .
-          platforms: linux/amd64
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           push: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/renovate/') }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       # Sign the resulting Docker image digest except on PRs.
       # This will only write to the public Rekor transparency log when the Docker
@@ -130,7 +81,7 @@ jobs:
         if: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/renovate/') }}
         env:
           # https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-an-intermediate-environment-variable
-          TAGS: ${{ steps.meta.outputs.tags }}
+          TAGS: ${{ steps.build-and-push.outputs.tags }}
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
         # This step uses the identity token to provision an ephemeral certificate
         # against the sigstore community Fulcio instance.
