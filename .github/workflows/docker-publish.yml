@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: Marck/actions/keepalive@b0d26b65a7c88f8230e52fde20f9763516ad3cc0 # v1.1.1
+      - uses: Marck/actions/keepalive@bd062e09499be69f5e944b28ad108bab3d1e3f9a # v1.2.0
 
   build:
 
@@ -67,7 +67,7 @@ jobs:
       # No tag rules: metadata-action's defaults (branch, version tag, nightly).
       - name: Build, scan and push
         id: build-and-push
-        uses: Marck/actions/build-image@b0d26b65a7c88f8230e52fde20f9763516ad3cc0 # v1.1.1
+        uses: Marck/actions/build-image@bd062e09499be69f5e944b28ad108bab3d1e3f9a # v1.2.0
         with:
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           push: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/renovate/') }}
