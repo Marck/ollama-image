@@ -1,4 +1,4 @@
-FROM docker.io/ollama/ollama:0.40.22
+FROM docker.io/ollama/ollama:0.40.26
 
 # Security fixes published after the base image
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
