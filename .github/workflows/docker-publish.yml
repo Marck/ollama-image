@@ -44,7 +44,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: Marck/actions/keepalive@d12bd46732052ea3e0577eed58b2089dc8233fbf # v1.3.0
+      - uses: Marck/actions/keepalive@6502506a809203f39b98ee75dcafbc9483317cdc # v1.4.0
 
   build:
 
@@ -72,7 +72,7 @@ jobs:
       # No tag rules: metadata-action's defaults (branch, version tag, nightly).
       - name: Build, scan and push
         id: build-and-push
-        uses: Marck/actions/build-image@d12bd46732052ea3e0577eed58b2089dc8233fbf # v1.3.0
+        uses: Marck/actions/build-image@6502506a809203f39b98ee75dcafbc9483317cdc # v1.4.0
         with:
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           no-cache: ${{ inputs.no-cache || false }}
